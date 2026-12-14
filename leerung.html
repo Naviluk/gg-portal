@@ -2983,7 +2983,8 @@ async function zeichneBlatt(){
         <div class="z"><u>Einnahmen Getränke</u><span>${zahl(su.getr)}</span></div>
         <div class="z ab"><u>Bank eingezahlt</u><span>${neg(bk.gesamt)}</span></div>
         <div class="z ab"><u>Sonstige Kosten</u><span>${neg(kosten)}</span></div>
-        <div class="z off"><u>Offene Kredite</u><span>${zahl(ok.vergeben)}</span></div>${
+        ${ok.vergeben ? `
+        <div class="z off"><u>Offene Kredite</u><span>${zahl(ok.vergeben)}</span></div>` : ''}${
           ok.erhalten ? `
         <div class="z off"><u>Offene Schulden</u><span>${zahl(ok.erhalten)}</span></div>` : ''}
         <div class="erg"><u>Rest in der Kasse</u><b>${zahl(restS+restM)}</b></div>
