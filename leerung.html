@@ -686,6 +686,9 @@ table.bt-ger th:nth-child(2){width:62px}
 .kennz .kasse .z u{text-decoration:none;font-family:'Poppins',sans-serif;font-size:6.2pt;
   font-weight:600;color:#9FB2CE}
 .kennz .kasse .z.ab{color:#F2A0B4}
+/* Offene Kredite sind kein Zu- oder Abgang des Monats, sondern ein Bestand:
+   weder rosa wie die Abzüge noch grün wie das Ergebnis. */
+.kennz .kasse .z.off,.kennz .kasse .z.off u{color:#FFCE7A}
 .kennz .kasse .erg{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;
   margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.22);
   font-family:var(--mono);font-size:7.1pt;color:#7EE7C0}
@@ -1768,6 +1771,24 @@ function bankSummen(doc){
 // Getrennt nach Scheinen und Münzen: ein Kredit in 2-€-Stücken darf den
 // Scheinbestand nicht verändern. Beim Tilgen zählt die Form der Rückgabe,
 // die kann von der Form der Aufnahme abweichen.
+/* Was am Monatsende noch offen ist — nicht nur die Bewegung des Monats.
+   Dieselbe Bedingung wie in der Liste auf der Hauptseite: vergeben spätestens
+   in diesem Monat, getilgt erst danach oder noch gar nicht. Kredite aus
+   früheren Monaten zählen also mit — genau darum geht es.              */
+function offeneKredite(m, liste){
+  const k$ = liste || kredite;
+  let vergeben = 0, erhalten = 0;
+  k$.forEach(k=>{
+    if((k.monat||'') > m) return;
+    const t = (k.getilgtAm||'').slice(0,7);
+    if(t && t <= m) return;                       // vor Monatsende zurückgezahlt
+    const b = Number(k.betrag)||0;
+    if(k.geber === lg)  vergeben += b;            // eigenes Geld liegt woanders
+    if(k.nehmer === lg) erhalten += b;            // fremdes Geld liegt hier
+  });
+  return {vergeben, erhalten};
+}
+
 function kreditBewegung(m, liste){
   const k$ = liste || kredite;
   let s=0, mz=0;
@@ -2853,6 +2874,7 @@ async function zeichneBlatt(){
   const kosten = ko.gesamt;
   const ei = einlagenSummen(monatDoc);
   const kb = kreditBewegung(monat);
+  const ok = offeneKredite(monat);
   const tw = tauschSaldo();
   // Übertrag aus dem Vormonat: derselbe Wert wie auf der Hauptseite
   const vmQ = await vormonatWert();
@@ -2961,8 +2983,9 @@ async function zeichneBlatt(){
         <div class="z"><u>Einnahmen Getränke</u><span>${zahl(su.getr)}</span></div>
         <div class="z ab"><u>Bank eingezahlt</u><span>${neg(bk.gesamt)}</span></div>
         <div class="z ab"><u>Sonstige Kosten</u><span>${neg(kosten)}</span></div>
-        <div class="z${kb.gesamt<0?' ab':''}"><u>Kredite</u><span>${
-          kb.gesamt<0?neg(kb.gesamt):(kb.gesamt>0?'+':'')+zahl(kb.gesamt)}</span></div>
+        <div class="z off"><u>Offene Kredite</u><span>${zahl(ok.vergeben)}</span></div>${
+          ok.erhalten ? `
+        <div class="z off"><u>Offene Schulden</u><span>${zahl(ok.erhalten)}</span></div>` : ''}
         <div class="erg"><u>Rest in der Kasse</u><b>${zahl(restS+restM)}</b></div>
       </div>
     </div>
@@ -3045,6 +3068,7 @@ const BLATT_DRUCK_CSS = `
   .kennz .kasse .z u{text-decoration:none;font-family:'Poppins',sans-serif;font-size:6.2pt;
     font-weight:600;color:#9FB2CE}
   .kennz .kasse .z.ab{color:#F2A0B4}
+  .kennz .kasse .z.off,.kennz .kasse .z.off u{color:#FFCE7A}
   .kennz .kasse .erg{display:flex;justify-content:space-between;align-items:baseline;gap:6px;
     margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,255,255,.22);
     font-family:'IBM Plex Mono',monospace;font-size:7.1pt;color:#7EE7C0}
